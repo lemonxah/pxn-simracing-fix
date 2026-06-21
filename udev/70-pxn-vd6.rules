@@ -1,0 +1,25 @@
+# PXN VD6 direct-drive wheelbase — persistent device-node access.
+#
+# Why: the VD6 exposes its settings/LED/firmware features on a raw HID "vendor"
+# interface (Usage Page 0xFF00). Userspace tools — and PXN SimRacing running
+# under Wine — must open the /dev/hidrawN nodes directly. By default hidraw
+# nodes are root-only (0600), so without this rule the wheel shows as
+# "Disconnected" in any non-root app. (This also breaks FIRMWARE updates: the
+# base re-enumerates when it enters programming mode and the fresh node comes
+# back root-only, so the updater loses access mid-flash.)
+#
+# Strategy: grant the `input` group rw (you're a member, so it survives
+# re-plugs, unlike the session-only uaccess ACL) and also tag uaccess.
+
+# --- Normal operating mode: PXN vendor 0x36E6, ALL product ids ---
+# Matching the whole vendor (not just 400f) so the wheel stays accessible even
+# if its programming/bootloader mode keeps the PXN vendor id with a different pid.
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="36e6", MODE="0660", GROUP="input", TAG+="uaccess"
+SUBSYSTEM=="usb", ATTRS{idVendor}=="36e6", MODE="0660", GROUP="input", TAG+="uaccess"
+
+# --- Programming / bootloader mode ---
+# STM32 system-DFU id (the VD6 base is STM32-based). Speculative: only matches
+# if the base actually drops to ST DFU. Confirm the real id with the capture
+# command in the project notes and add it here if different.
+SUBSYSTEM=="usb", ATTRS{idVendor}=="0483", ATTRS{idProduct}=="df11", MODE="0660", GROUP="input", TAG+="uaccess"
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0483", ATTRS{idProduct}=="df11", MODE="0660", GROUP="input", TAG+="uaccess"
